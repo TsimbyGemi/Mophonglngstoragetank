@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Bồn chứa LNG & Hệ thống Xả áp An toàn</title>
+  <style>
+    :root {
+      --bg-main: #0b1120;
+      --bg-card: #131c31;
+      --bg-panel: #19243d;
+      --border: #283655;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background: var(--bg-main);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+    }
+    .app-container {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      gap: 10px;
+    }
+    .title-group h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .title-group p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover {
+      background: #233252;
+    }
+    button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+    button.warn-btn.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--accent-amber);
+      color: #fbbf24;
+    }
+    button.danger-btn.active {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--accent-red);
+      color: #fca5a5;
+    }
+    button.reset-btn {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--accent-green);
+      color: #6ee7b7;
+    }
+    .scenario-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      gap: 10px;
+    }
+    .canvas-wrapper {
+      width: 100%;
+      background: #080d1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1140 / 500;
+    }
+    .phase-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+    .phase-box h2 {
+      font-size: 0.92rem;
+      margin-bottom: 8px;
+      color: var(--accent-cyan);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-secondary);
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    tr.current-stage {
+      background: rgba(56, 189, 248, 0.14);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    tr.current-stage td:first-child {
+      border-left: 3px solid var(--accent-cyan);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <div class="title-group">
+        <h1>Mô phỏng Bồn chứa LNG &amp; Hệ thống Xả áp An toàn</h1>
+        <p>Tương tác 4 kịch bản vận hành &amp; sự cố thực tế (Nhấn nút kịch bản bên dưới để bắt đầu)</p>
+      </div>
+      <div class="btn-group">
+        <button id="btnInsulation" class="active">Lớp cách nhiệt: BẬT</button>
+        <button id="btnAudio">🔇 Âm thanh: TẮT</button>
+        <button id="btnSwitchPSV">⇄ Đảo van PSV-A / PSV-B</button>
+        <button id="btnReset" class="reset-btn">↺ Trạng thái chuẩn</button>
+      </div>
+    </header>
+
+    <div class="scenario-bar">
+      <div class="btn-group">
+        <button id="sc0" class="active">Bình thường</button>
+        <button id="sc1" class="warn-btn">TH1: Quá áp ruột bồn</button>
+        <button id="sc2" class="warn-btn">TH2: Hở vỏ ngoài (Mất chân không)</button>
+        <button id="sc3" class="danger-btn">TH3: Rò rỉ ruột bồn vào khoang chân không</button>
+        <button id="sc4" class="danger-btn">TH4: Kẹt van an toàn (Nổ sau 10s)</button>
+      </div>
+      <div class="btn-group" id="jacketDeviceGroup" style="display:none;">
+        <span style="font-size:0.8rem; color:#94a3b8;">Bảo vệ vỏ ngoài:</span>
+        <button id="devSpring" class="active">Van lò xo / Đối trọng</button>
+        <button id="devDisc">Đĩa nổ (Rupture Disc)</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrapper">
+      <canvas id="simCanvas" width="1140" height="500"></canvas>
+    </div>
+
+    <div class="phase-box">
+      <h2 id="phaseTitle">Diễn biến kỹ thuật: Trạng thái vận hành bình thường</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">Giai đoạn</th>
+            <th style="width:37%;">Hiện tượng vật lý &amp; Thông số</th>
+            <th style="width:45%;">Phản ứng của hệ thống bảo vệ</th>
+          </tr>
+        </thead>
+        <tbody id="phaseBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scButtons = {
+      0: document.getElementById('sc0'),
+      1: document.getElementById('sc1'),
+      2: document.getElementById('sc2'),
+      3: document.getElementById('sc3'),
+      4: document.getElementById('sc4')
+    };
+
+    const jacketDeviceGroup = document.getElementById('jacketDeviceGroup');
+    const devSpring = document.getElementById('devSpring');
+    const devDisc = document.getElementById('devDisc');
+    const btnInsulation = document.getElementById('btnInsulation');
+    const btnAudio = document.getElementById('btnAudio');
+    const btnSwitchPSV = document.getElementById('btnSwitchPSV');
+    const btnReset = document.getElementById('btnReset');
+    const phaseTitle = document.getElementById('phaseTitle');
+    const phaseBody = document.getElementById('phaseBody');
+
+    const SCENARIO_DATA = {
+      0: {
+        title: 'Diễn biến kỹ thuật: Trạng thái vận hành bình thường',
+        stages: [
+          ['1. Cách nhiệt chân không', 'Khoang vỏ ngoài duy trì chân không sâu (< 10 Pa, -0,098 MPa tương đối). Nhiệt truyền vào rất nhỏ.', 'Cổng xả áp vỏ ngoài đóng kín nhờ chênh lệch áp suất khí quyển và lực lò xo/đĩa nổ.'],
+          ['2. Áp suất ruột bồn ổn định', 'LNG lỏng ở -162°C, áp suất hơi BOG duy trì quanh mức làm việc 0,45 MPa.', 'Cụm van an toàn kép PSV-A / PSV-B đóng kín; van 3 ngã luôn kết nối 1 van làm việc.']
+        ]
+      },
+      1: {
+        title: 'Trường hợp 1: Áp suất ruột bồn (Inner LNG Tank) tăng quá ngưỡng van an toàn',
+        stages: [
+          ['1. Tích tụ hơi BOG', 'Đóng kín đường ống xuất/thu hồi hơi hoặc hấp thụ nhiệt môi trường làm áp suất ruột bồn tăng từ 0,45 MPa lên > 0,85 MPa.', 'Khoang chân không vỏ ngoài vẫn cách nhiệt tốt, không bị ảnh hưởng.'],
+          ['2. Van an toàn PSV bật mở', 'Khi áp suất ruột bồn chạm ngưỡng đặt 0,85 MPa, lực đẩy khí thắng lực nén lò xo của van PSV đang làm việc.', 'Đĩa van PSV nâng lên xả bớt khí BOG ra ngoài, hạ áp suất ruột bồn về ngưỡng an toàn rồi tự đóng lại.']
+        ]
+      },
+      2: {
+        title: 'Trường hợp 2: Vỏ ngoài (Outer Jacket) bị hở dẫn đến mất chân không',
+        stages: [
+          ['1. Không khí tràn vào lớp vỏ', 'Vết nứt hoặc hở mối hàn vỏ ngoài khiến không khí ẩm lọt vào, kéo áp suất khoang vỏ từ chân không về áp suất khí quyển (~0 MPa).', 'Do không phát sinh áp suất dương dư (> 0,04 MPa), van lò xo hoặc đĩa nổ vỏ ngoài vẫn giữ nguyên trạng thái đóng.'],
+          ['2. Đóng tuyết & Tăng hóa hơi', 'Mất chân không làm truyền nhiệt tăng đột biến: vỏ ngoài đổ mồ hôi, đóng tuyết trắng; áp suất ruột bồn tăng dần.', 'Nếu áp suất ruột bồn tăng tới 0,85 MPa, van an toàn PSV sẽ mở để xả hơi BOG bảo vệ ruột bồn.']
+        ]
+      },
+      3: {
+        title: 'Trường hợp 3: Ruột bồn (Inner LNG Tank) rò rỉ vào khoang chân không',
+        stages: [
+          ['1. LNG lỏng hóa hơi đột ngột', 'LNG (-162°C) rò rỉ vào khoang chân không gặp nhiệt độ cao, giãn nở thể tích ~600 lần và làm lạnh sâu vỏ ngoài (đóng tuyết).', 'Áp suất khoang vỏ tăng vọt từ chân không (-0,098 MPa) sang áp suất dương.'],
+          ['2. Kích hoạt cổng xả áp vỏ ngoài', 'Áp suất dương trong khoang vỏ vượt ngưỡng 0,040 MPa (0,4 bar).', 'Nếu dùng Van lò xo: nắp bật mở xả khí và tự đóng khi giảm áp. Nếu dùng Đĩa nổ: màng kim loại rách dứt điểm xả thông hoàn toàn.']
+        ]
+      },
+      4: {
+        title: 'Trường hợp 4: Van an toàn ruột bồn bị kẹt cứng (Cảnh báo nổ sau 10 giây)',
+        stages: [
+          ['1. Tăng áp vượt ngưỡng đặt', 'Áp suất hơi BOG tăng dần từ mức làm việc 0,45 MPa vượt qua ngưỡng 0,85 MPa.', 'Cụm van an toàn PSV bị kẹt cơ khí, không thể nâng đĩa van để giải phóng áp suất.'],
+          ['2. Đếm ngược nguy hiểm 10 giây', 'Áp suất ruột bồn tiếp tục leo thang vượt giới hạn chịu áp thiết kế (> 1,0 MPa), phát còi báo động khẩn cấp.', 'Hệ thống đếm ngược 10 giây trước khi ứng suất thành bồn vượt giới hạn bền vật liệu.'],
+          ['3. Phá hủy kết cấu (Nổ vật lý)', 'Kết thúc 10 giây cảnh báo, ruột bồn và vỏ ngoài vỡ tung do quá áp cực đại.', 'Tạo sóng xung kích, mảnh vỡ kim loại văng ra và đám mây hơi LNG hóa hơi tức thời.']
+        ]
+      }
+    };
+
+    const state = {
+      scenario: 0,
+      stageIndex: 0,
+      jacketDevice: 'spring',
+      discRuptured: false,
+      annularPressure: -0.098,
+      vacuumPa: 2.5,
+      jacketSetPoint: 0.040,
+      plateLift: 0,
+      wasJacketOpen: false,
+      frostLevel: 0,
+      innerPressure: 0.45,
+      innerSetPoint: 0.85,
+      psvLift: 0,
+      wasPsvOpen: false,
+      activePSV: 'A',
+      countdown: 10.0,
+      exploded: false,
+      explosionTime: 0,
+      showInsulation: true,
+      audioEnabled: false,
+      time: 0
+    };
+
+    const jacketGasParticles = [];
+    const psvGasParticles = [];
+    const leakBubbles = [];
+    const frostCrystals = [];
+    const debrisList = [];
+
+    for (let i = 0; i < 150; i++) {
+      frostCrystals.push({
+        rx: (Math.random() - 0.5) * 580,
+        ry: (Math.random() - 0.5) * 230,
+        size: 1.5 + Math.random() * 3.5,
+        threshold: Math.random() * 0.85
+      });
+    }
+
+    let audioCtx = null;
+    let hissGain = null;
+    let psvHissGain = null;
+    let alarmOsc = null;
+    let alarmGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      const bufSize = audioCtx.sampleRate * 2;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const n1 = audioCtx.createBufferSource();
+      n1.buffer = noiseBuf;
+      n1.loop = true;
+      const f1 = audioCtx.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.frequency.value = 1400;
+      hissGain = audioCtx.createGain();
+      hissGain.gain.value = 0;
+      n1.connect(f1);
+      f1.connect(hissGain);
+      hissGain.connect(audioCtx.destination);
+      n1.start();
+
+      const n2 = audioCtx.createBufferSource();
+      n2.buffer = noiseBuf;
+      n2.loop = true;
+      const f2 = audioCtx.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.frequency.value = 2600;
+      psvHissGain = audioCtx.createGain();
+      psvHissGain.gain.value = 0;
+      n2.connect(f2);
+      f2.connect(psvHissGain);
+      psvHissGain.connect(audioCtx.destination);
+      n2.start();
+
+      alarmOsc = audioCtx.createOscillator();
+      alarmOsc.type = 'sawtooth';
+      alarmOsc.frequency.value = 780;
+      alarmGain = audioCtx.createGain();
+      alarmGain.gain.value = 0;
+      alarmOsc.connect(alarmGain);
+      alarmGain.connect(audioCtx.destination);
+      alarmOsc.start();
+    }
+
+    function playSoundEffect(type) {
+      if (!state.audioEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (type === 'clank') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.15);
+        g.gain.setValueAtTime(0.28, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      } else if (type === 'pop') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
+        g.gain.setValueAtTime(0.38, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if (type === 'boom') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.exponentialRampToValueAtTime(24, now + 1.4);
+        g.gain.setValueAtTime(0.65, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.55);
+      }
+    }
+
+    function updateAudio() {
+      if (!audioCtx || !state.audioEnabled) {
+        if (hissGain) hissGain.gain.value = 0;
+        if (psvHissGain) psvHissGain.gain.value = 0;
+        if (alarmGain) alarmGain.gain.value = 0;
+        return;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const jacketVenting = (!state.exploded && (state.plateLift > 0.05 || state.discRuptured));
+      hissGain.gain.setTargetAtTime(jacketVenting ? 0.22 : 0, audioCtx.currentTime, 0.05);
+      psvHissGain.gain.setTargetAtTime((!state.exploded && state.psvLift > 0.05) ? 0.24 : 0, audioCtx.currentTime, 0.05);
+
+      if (state.scenario === 4 && state.stageIndex === 1 && !state.exploded) {
+        const beep = Math.sin(state.time * 14) > 0.4 ? 0.09 : 0;
+        alarmGain.gain.setTargetAtTime(beep, audioCtx.currentTime, 0.02);
+      } else {
+        alarmGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
+      }
+    }
+
+    function renderPhaseTable() {
+      const info = SCENARIO_DATA[state.scenario];
+      phaseTitle.textContent = info.title;
+      phaseBody.innerHTML = '';
+      info.stages.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        if (idx === state.stageIndex) tr.className = 'current-stage';
+        tr.innerHTML = `<td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td>`;
+        phaseBody.appendChild(tr);
+      });
+    }
+
+    function selectScenario(num) {
+      initAudio();
+      state.scenario = num;
+      state.stageIndex = 0;
+      state.discRuptured = false;
+      state.plateLift = 0;
+      state.wasJacketOpen = false;
+      state.psvLift = 0;
+      state.wasPsvOpen = false;
+      state.countdown = 10.0;
+      state.exploded = false;
+      state.explosionTime = 0;
+      debrisList.length = 0;
+      jacketGasParticles.length = 0;
+      psvGasParticles.length = 0;
+      leakBubbles.length = 0;
+
+      if (num === 0) {
+        state.annularPressure = -0.098;
+        state.frostLevel = 0;
+        state.innerPressure = 0.45;
+      } else if (num === 1) {
+        state.annularPressure = -0.098;
+        state.frostLevel = 0;
+        state.innerPressure = 0.62;
+      } else if (num === 2) {
+        state.annularPressure = -0.095;
+        state.frostLevel = 0.05;
+        state.innerPressure = 0.48;
+      } else if (num === 3) {
+        state.annularPressure = -0.090;
+        state.frostLevel = 0.1;
+        state.innerPressure = 0.45;
+      } else if (num === 4) {
+        state.annularPressure = -0.098;
+        state.frostLevel = 0;
+        state.innerPressure = 0.45;
+      }
+
+      Object.keys(scButtons).forEach((k) => {
+        scButtons[k].classList.toggle('active', Number(k) === num);
+      });
+      jacketDeviceGroup.style.display = (num === 2 || num === 3) ? 'flex' : 'none';
+      renderPhaseTable();
+    }
+
+    Object.keys(scButtons).forEach((k) => {
+      scButtons[k].addEventListener('click', () => selectScenario(Number(k)));
+    });
+
+    devSpring.addEventListener('click', () => {
+      state.jacketDevice = 'spring';
+      state.discRuptured = false;
+      devSpring.classList.add('active');
+      devDisc.classList.remove('active');
+    });
+
+    devDisc.addEventListener('click', () => {
+      state.jacketDevice = 'disc';
+      state.plateLift = 0;
+      devDisc.classList.add('active');
+      devSpring.classList.remove('active');
+    });
+
+    btnInsulation.addEventListener('click', () => {
+      state.showInsulation = !state.showInsulation;
+      btnInsulation.textContent = state.showInsulation ? 'Lớp cách nhiệt: BẬT' : 'Lớp cách nhiệt: TẮT';
+      btnInsulation.classList.toggle('active', state.showInsulation);
+    });
+
+    btnAudio.addEventListener('click', () => {
+      initAudio();
+      state.audioEnabled = !state.audioEnabled;
+      btnAudio.textContent = state.audioEnabled ? '🔊 Âm thanh: BẬT' : '🔇 Âm thanh: TẮT';
+      btnAudio.classList.toggle('active', state.audioEnabled);
+      if (state.audioEnabled) playSoundEffect('clank');
+    });
+
+    btnSwitchPSV.addEventListener('click', () => {
+      initAudio();
+      state.activePSV = state.activePSV === 'A' ? 'B' : 'A';
+      playSoundEffect('clank');
+    });
+
+    btnReset.addEventListener('click', () => selectScenario(0));
+
+    function triggerExplosion() {
+      state.exploded = true;
+      state.stageIndex = 2;
+      renderPhaseTable();
+      playSoundEffect('boom');
+      for (let i = 0; i < 45; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 120 + Math.random() * 340;
+        debrisList.push({
+          x: 460 + (Math.random() - 0.5) * 200,
+          y: 270 + (Math.random() - 0.5) * 90,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 120,
+          rot: Math.random() * 6,
+          vrot: (Math.random() - 0.5) * 12,
+          w: 12 + Math.random() * 24,
+          h: 6 + Math.random() * 14,
+          color: Math.random() > 0.45 ? '#64748b' : '#38bdf8'
+        });
+      }
+    }
+
+    function stepSimulation(dt) {
+      state.time += dt;
+      const prevStage = state.stageIndex;
+
+      if (state.scenario === 0) {
+        state.annularPressure += (-0.098 - state.annularPressure) * 2 * dt;
+        state.innerPressure += (0.45 - state.innerPressure) * 2 * dt;
+        state.frostLevel = Math.max(0, state.frostLevel - 0.3 * dt);
+        state.stageIndex = 0;
+      } else if (state.scenario === 1) {
+        if (state.psvLift < 0.1) {
+          state.innerPressure += 0.08 * dt;
+        }
+        if (state.innerPressure >= state.innerSetPoint) {
+          state.stageIndex = 1;
+          state.psvLift = Math.min(1, state.psvLift + 4 * dt);
+          state.innerPressure = 0.86 + Math.sin(state.time * 6) * 0.015;
+          if (!state.wasPsvOpen) {
+            playSoundEffect('clank');
+            state.wasPsvOpen = true;
+          }
+        } else {
+          state.stageIndex = 0;
+        }
+      } else if (state.scenario === 2) {
+        state.annularPressure += (0.000 - state.annularPressure) * 0.75 * dt;
+        state.frostLevel = Math.min(1, state.frostLevel + 0.18 * dt);
+        state.innerPressure = Math.min(0.86, state.innerPressure + 0.045 * dt);
+
+        if (state.annularPressure > -0.03) {
+          state.stageIndex = 1;
+        } else {
+          state.stageIndex = 0;
+        }
+
+        if (state.innerPressure >= state.innerSetPoint) {
+          state.psvLift = Math.min(1, state.psvLift + 4 * dt);
+          if (!state.wasPsvOpen) {
+            playSoundEffect('clank');
+            state.wasPsvOpen = true;
+          }
+        }
+      } else if (state.scenario === 3) {
+        if (Math.random() < 0.65) {
+          leakBubbles.push({
+            x: 420 + (Math.random() - 0.5) * 240,
+            y: 265 + (Math.random() - 0.5) * 80,
+            vx: (Math.random() - 0.5) * 45,
+            vy: -25 - Math.random() * 40,
+            life: 1
+          });
+        }
+        state.frostLevel = Math.min(1, state.frostLevel + 0.22 * dt);
+
+        if (state.jacketDevice === 'disc' && state.discRuptured) {
+          state.annularPressure += (0.005 - state.annularPressure) * 2.5 * dt;
+          state.stageIndex = 1;
+        } else {
+          state.annularPressure += 0.048 * dt;
+          if (state.annularPressure >= state.jacketSetPoint) {
+            state.stageIndex = 1;
+            if (state.jacketDevice === 'spring') {
+              state.plateLift = Math.min(1, 0.35 + (state.annularPressure - state.jacketSetPoint) * 25);
+              state.annularPressure -= state.plateLift * 0.055 * dt;
+              if (!state.wasJacketOpen) {
+                playSoundEffect('clank');
+                state.wasJacketOpen = true;
+              }
+            } else {
+              state.discRuptured = true;
+              playSoundEffect('pop');
+            }
+          } else {
+            state.stageIndex = 0;
+          }
+        }
+      } else if (state.scenario === 4) {
+        if (!state.exploded) {
+          if (state.innerPressure < 0.88) {
+            state.stageIndex = 0;
+            state.innerPressure += 0.055 * dt;
+          } else {
+            state.stageIndex = 1;
+            state.innerPressure = Math.min(1.35, state.innerPressure + 0.045 * dt);
+            state.countdown = Math.max(0, state.countdown - dt);
+            if (state.countdown <= 0) {
+              triggerExplosion();
+            }
+          }
+        } else {
+          state.explosionTime += dt;
+        }
+      }
+
+      if (prevStage !== state.stageIndex) renderPhaseTable();
+
+      const normVac = Math.max(0, Math.min(1, (state.annularPressure + 0.098) / 0.098));
+      state.vacuumPa = 2.5 + Math.pow(normVac, 2.2) * 101322.5;
+
+      updateParticles(dt);
+      updateAudio();
+    }
+
+    function updateParticles(dt) {
+      for (let i = leakBubbles.length - 1; i >= 0; i--) {
+        const b = leakBubbles[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt * 0.9;
+        if (b.life <= 0) leakBubbles.splice(i, 1);
+      }
+
+      const isJacketVenting = !state.exploded && ((state.jacketDevice === 'spring' && state.plateLift > 0.05) || (state.jacketDevice === 'disc' && state.discRuptured));
+      if (isJacketVenting) {
+        for (let i = 0; i < 4; i++) {
+          const ang = -1.75 + (Math.random() - 0.5) * 0.4;
+          const spd = 135 + Math.random() * 120;
+          jacketGasParticles.push({
+            x: 355,
+            y: 112,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 3.5 + Math.random() * 4,
+            life: 1
+          });
+        }
+      }
+      for (let i = jacketGasParticles.length - 1; i >= 0; i--) {
+        const p = jacketGasParticles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.size += 12 * dt;
+        p.life -= dt * 1.5;
+        if (p.life <= 0) jacketGasParticles.splice(i, 1);
+      }
+
+      if (!state.exploded && state.psvLift > 0.05) {
+        const px = state.activePSV === 'A' ? 835 : 885;
+        for (let i = 0; i < 4; i++) {
+          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.35;
+          const spd = 150 + Math.random() * 130;
+          psvGasParticles.push({
+            x: px,
+            y: 85,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 3.5 + Math.random() * 4,
+            life: 1
+          });
+        }
+      }
+      for (let i = psvGasParticles.length - 1; i >= 0; i--) {
+        const p = psvGasParticles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.size += 11 * dt;
+        p.life -= dt * 1.6;
+        if (p.life <= 0) psvGasParticles.splice(i, 1);
+      }
+
+      for (let i = 0; i < debrisList.length; i++) {
+        const d = debrisList[i];
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vy += 420 * dt;
+        d.rot += d.vrot * dt;
+      }
+    }
+
+    function drawCapsule(ctx, cx, cy, bodyLen, radius, headDepth) {
+      const halfL = bodyLen / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfL, cy - radius);
+      ctx.lineTo(cx + halfL, cy - radius);
+      ctx.bezierCurveTo(
+        cx + halfL + headDepth * 1.33, cy - radius,
+        cx + halfL + headDepth * 1.33, cy + radius,
+        cx + halfL, cy + radius
+      );
+      ctx.lineTo(cx - halfL, cy + radius);
+      ctx.bezierCurveTo(
+        cx - halfL - headDepth * 1.33, cy + radius,
+        cx - halfL - headDepth * 1.33, cy - radius,
+        cx - halfL, cy - radius
+      );
+      ctx.closePath();
+    }
+
+    function drawGauge(ctx, x, y, radius, title, valueStr, subStr, ratio, dangerStart, color) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#334155';
+      ctx.stroke();
+
+      const sAng = Math.PI * 0.75;
+      const eAng = Math.PI * 2.25;
+      ctx.beginPath();
+      ctx.arc(x, y, radius - 8, sAng, eAng);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#1e293b';
+      ctx.stroke();
+
+      const dAng = sAng + (eAng - sAng) * dangerStart;
+      ctx.beginPath();
+      ctx.arc(x, y, radius - 8, dAng, eAng);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(239,68,68,0.55)';
+      ctx.stroke();
+
+      const r = Math.max(0, Math.min(1, ratio));
+      const vAng = sAng + (eAng - sAng) * r;
+      ctx.beginPath();
+      ctx.arc(x, y, radius - 8, sAng, vAng);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = r >= dangerStart ? '#ef4444' : color;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(vAng);
+      ctx.beginPath();
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(radius - 12, 0);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fill();
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 10.5px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, x, y - radius - 7);
+      ctx.fillStyle = r >= dangerStart ? '#fca5a5' : '#f8fafc';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(valueStr, x, y + radius + 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.fillText(subStr, x, y + radius + 27);
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < canvas.width; gx += 30) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, canvas.height);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < canvas.height; gy += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(canvas.width, gy);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'italic 13px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Source:TsimbyGemi', 16, 24);
+      ctx.restore();
+
+      const cx = 460;
+      const cy = 270;
+      const outerBodyLen = 440;
+      const outerRadius = 132;
+      const outerHead = 70;
+      const annularGap = 35;
+      const innerBodyLen = outerBodyLen;
+      const innerRadius = outerRadius - annularGap;
+      const innerHead = outerHead - annularGap * 0.65;
+
+      [cx - 155, cx + 155].forEach((sx) => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(sx - 34, cy + outerRadius + 26, 68, 8);
+        ctx.beginPath();
+        ctx.moveTo(sx - 25, cy + outerRadius - 6);
+        ctx.lineTo(sx + 25, cy + outerRadius - 6);
+        ctx.lineTo(sx + 21, cy + outerRadius + 26);
+        ctx.lineTo(sx - 21, cy + outerRadius + 26);
+        ctx.closePath();
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 13px Segoe UI, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      let statusLine = 'Trạng thái khoang cách nhiệt: Kín chân không ổn định (Không phát hiện rò rỉ)';
+      if (state.exploded) {
+        statusLine = '💥 BỒN CHỨA ĐÃ BỊ PHÁ HỦY DO QUÁ ÁP CỰC ĐẠI (KẸT VAN AN TOÀN)';
+      } else if (state.scenario === 3) {
+        statusLine = '⚠ CẢNH BÁO RÒ RỈ RUỘT BỒN: Khí LNG hóa hơi làm tăng áp khoang chân không';
+      } else if (state.scenario === 2) {
+        statusLine = '⚠ CẢNH BÁO MẤT CHÂN KHÔNG: Vỏ ngoài bị hở, không khí lọt vào khoang cách nhiệt';
+      }
+      ctx.fillText(statusLine, cx, cy + outerRadius + 55);
+      ctx.restore();
+
+      if (!state.exploded) {
+        ctx.save();
+        drawCapsule(ctx, cx, cy, outerBodyLen, outerRadius, outerHead);
+        ctx.fillStyle = state.showInsulation ? '#172033' : '#0f172a';
+        ctx.fill();
+
+        if (state.showInsulation) {
+          ctx.save();
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+          ctx.lineWidth = 1;
+          for (let r = innerRadius + 6; r < outerRadius - 4; r += 7) {
+            drawCapsule(ctx, cx, cy, outerBodyLen, r, outerHead - (outerRadius - r) * 0.65);
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(203,213,225,0.22)';
+          for (let px = cx - 280; px <= cx + 280; px += 14) {
+            for (let py = cy - 130; py <= cy + 130; py += 14) {
+              if (((px * 7 + py * 13) % 5) === 0) ctx.fillRect(px, py, 2, 2);
+            }
+          }
+          ctx.restore();
+        }
+
+        if (state.scenario === 2) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx - 180, cy + 85);
+          ctx.lineTo(cx - 165, cy + 102);
+          ctx.lineTo(cx - 175, cy + 118);
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 11px Segoe UI, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText('⚡ Điểm hở vỏ ngoài', cx - 188, cy + 106);
+        }
+
+        drawCapsule(ctx, cx, cy, outerBodyLen, outerRadius, outerHead);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#64748b';
+        ctx.stroke();
+
+        if (state.frostLevel > 0.02) {
+          drawCapsule(ctx, cx, cy, outerBodyLen + 3, outerRadius + 3, outerHead + 2);
+          ctx.strokeStyle = `rgba(224,242,254,${state.frostLevel * 0.9})`;
+          ctx.lineWidth = 4 + state.frostLevel * 4;
+          ctx.stroke();
+          frostCrystals.forEach((fc) => {
+            if (state.frostLevel > fc.threshold) {
+              ctx.fillStyle = `rgba(240,249,255,${Math.min(0.85, (state.frostLevel - fc.threshold) * 2.5)})`;
+              ctx.beginPath();
+              ctx.arc(cx + fc.rx, cy + fc.ry, fc.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 11px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('❄ Đọng sương / Đóng tuyết vỏ ngoài (Mất chân không)', cx, cy + outerRadius - 9);
+        }
+        ctx.restore();
+
+        ctx.save();
+        drawCapsule(ctx, cx, cy, innerBodyLen, innerRadius, innerHead);
+        ctx.fillStyle = '#0c192c';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        const liqY = cy + innerRadius - innerRadius * 2 * 0.68;
+        const grad = ctx.createLinearGradient(0, liqY, 0, cy + innerRadius);
+        grad.addColorStop(0, '#0284c7');
+        grad.addColorStop(1, '#0369a1');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - 300, liqY, 600, innerRadius * 2);
+
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('INNER LNG TANK (Ruột bồn -162°C)', cx, cy + 25);
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '11px Segoe UI, sans-serif';
+        ctx.fillText(`Khoang hơi BOG (${state.innerPressure.toFixed(2)} MPa)`, cx, liqY - 12);
+        ctx.restore();
+
+        drawCapsule(ctx, cx, cy, innerBodyLen, innerRadius, innerHead);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = (state.scenario === 4 && state.stageIndex === 1) ? '#ef4444' : '#38bdf8';
+        ctx.stroke();
+        ctx.restore();
+
+        leakBubbles.forEach((b) => {
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(125,211,252,${b.life})`;
+          ctx.fill();
+        });
+
+        drawTopJacketReliefPort(cx, cy, outerRadius);
+        drawProcessAndPSVs(cx, cy, innerBodyLen, innerRadius, outerBodyLen);
+
+        if (state.scenario === 4 && state.stageIndex === 1) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.9)';
+          ctx.fillRect(cx - 175, 42, 350, 44);
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cx - 175, 42, 350, 44);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`🚨 CẢNH BÁO NỔ QUÁ ÁP SAU: ${state.countdown.toFixed(1)}s`, cx, 70);
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        const blastR = Math.min(420, state.explosionTime * 480);
+        const alpha = Math.max(0, 1 - state.explosionTime * 0.45);
+        const expGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, blastR);
+        expGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+        expGrad.addColorStop(0.35, `rgba(251, 146, 60, ${alpha * 0.85})`);
+        expGrad.addColorStop(0.7, `rgba(239, 68, 68, ${alpha * 0.5})`);
+        expGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = expGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, blastR, 0, Math.PI * 2);
+        ctx.fill();
+
+        debrisList.forEach((d) => {
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.rot);
+          ctx.fillStyle = d.color;
+          ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+          ctx.restore();
+        });
+
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 20px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💥 BỒN CHỨA ĐÃ NỔ VỠ DO KẸT VAN AN TOÀN!', cx, cy - 10);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '13px Segoe UI, sans-serif';
+        ctx.fillText('Nhấn "↺ Trạng thái chuẩn" ở góc trên bên phải để khôi phục mô hình', cx, cy + 18);
+        ctx.restore();
+      }
+
+      jacketGasParticles.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(186,230,253,${p.life * 0.65})`;
+        ctx.fill();
+      });
+
+      psvGasParticles.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(253,224,71,${p.life * 0.7})`;
+        ctx.fill();
+      });
+
+      const gx = 995;
+      const vacRatio = Math.max(0, Math.min(1, (state.annularPressure + 0.098) / 0.138));
+      const vacStr = state.vacuumPa < 100 ? `${state.vacuumPa.toFixed(1)} Pa` : `${(state.vacuumPa / 1000).toFixed(1)} kPa`;
+      drawGauge(ctx, gx, 110, 42, 'CHÂN KHÔNG VỎ (VACUUM)', vacStr, 'Chuẩn: < 10 Pa', vacRatio, 0.55, '#38bdf8');
+
+      const jRatio = Math.max(0, Math.min(1, (state.annularPressure + 0.1) / 0.16));
+      drawGauge(ctx, gx, 255, 42, 'ÁP SUẤT KHOANG VỎ', `${state.annularPressure.toFixed(3)} MPa`, 'Ngưỡng mở: +0.040 MPa', jRatio, 0.82, '#34d399');
+
+      const iRatio = Math.max(0, Math.min(1, state.innerPressure / 1.15));
+      drawGauge(ctx, gx, 400, 42, 'ÁP SUẤT RUỘT BỒN (LNG)', `${state.innerPressure.toFixed(2)} MPa`, 'Ngưỡng PSV: 0.85 MPa', iRatio, 0.74, '#f59e0b');
+    }
+
+    function drawTopJacketReliefPort(cx, cy, outerRadius) {
+      const px = cx - 105;
+      const py = cy - outerRadius;
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-10, -14, 20, 16);
+      ctx.strokeRect(-10, -14, 20, 16);
+
+      if (state.jacketDevice === 'spring') {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-6, -30, 12, 16);
+
+        const liftPx = state.plateLift * 10;
+        ctx.fillStyle = state.plateLift > 0.05 ? '#38bdf8' : '#cbd5e1';
+        ctx.fillRect(-11, -34 - liftPx, 22, 4);
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-12, -18, 24, 4);
+        if (!state.discRuptured) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-9, -18);
+          ctx.quadraticCurveTo(0, -23, 9, -18);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-9, -18);
+          ctx.lineTo(-12, -27);
+          ctx.moveTo(9, -18);
+          ctx.lineTo(12, -27);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 11.5px Segoe UI, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Top Jacket Relief Port', px - 22, py - 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10.5px Segoe UI, sans-serif';
+      const sub = state.jacketDevice === 'spring' ? '(Van xả áp lò xo vỏ ngoài)' : '(Đĩa nổ bảo vệ vỏ ngoài)';
+      ctx.fillText(sub, px - 22, py - 10);
+      ctx.restore();
+    }
+
+    function drawProcessAndPSVs(cx, cy, innerBodyLen, innerRadius, outerBodyLen) {
+      const rightOuterX = cx + outerBodyLen / 2 + 65;
+
+      ctx.save();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx + innerBodyLen / 2 + 12, cy + 48);
+      ctx.lineTo(rightOuterX + 55, cy + 48);
+      ctx.stroke();
+
+      const vx = rightOuterX + 28;
+      const vy = cy + 48;
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(vx - 10, vy - 8);
+      ctx.lineTo(vx + 10, vy + 8);
+      ctx.lineTo(vx + 10, vy - 8);
+      ctx.lineTo(vx - 10, vy + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(vx, vy - 14);
+      ctx.moveTo(vx - 8, vy - 14);
+      ctx.lineTo(vx + 8, vy - 14);
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Đường ống LNG', vx, vy + 20);
+
+      const bogY = 148;
+      ctx.strokeStyle = state.innerPressure > 0.72 ? '#f59e0b' : '#64748b';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 170, cy - innerRadius + 4);
+      ctx.lineTo(cx + 170, bogY);
+      ctx.lineTo(860, bogY);
+      ctx.stroke();
+
+      const divX = 860;
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(divX, bogY, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(divX, bogY);
+      ctx.lineTo(state.activePSV === 'A' ? divX - 8 : divX + 8, bogY - 7);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const psvAx = 835;
+      const psvBx = 885;
+      const psvY = 112;
+      ctx.strokeStyle = state.activePSV === 'A' ? '#f59e0b' : '#475569';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(divX, bogY);
+      ctx.lineTo(psvAx, bogY);
+      ctx.lineTo(psvAx, psvY);
+      ctx.stroke();
+
+      ctx.strokeStyle = state.activePSV === 'B' ? '#f59e0b' : '#475569';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(divX, bogY);
+      ctx.lineTo(psvBx, bogY);
+      ctx.lineTo(psvBx, psvY);
+      ctx.stroke();
+
+      drawSinglePSV(psvAx, psvY, 'PSV-A', state.activePSV === 'A', state.activePSV === 'A' ? state.psvLift : 0);
+      drawSinglePSV(psvBx, psvY, 'PSV-B', state.activePSV === 'B', state.activePSV === 'B' ? state.psvLift : 0);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Cụm van an toàn ruột bồn (PSV)', 860, 56);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.fillText(`Van 3 ngã đang mở: PSV-${state.activePSV}`, 860, 174);
+      ctx.restore();
+    }
+
+    function drawSinglePSV(x, y, label, isActive, lift) {
+      ctx.save();
+      ctx.fillStyle = isActive ? '#334155' : '#1e293b';
+      ctx.strokeStyle = isActive ? '#f59e0b' : '#475569';
+      ctx.lineWidth = 2;
+      ctx.fillRect(x - 10, y - 14, 20, 16);
+      ctx.strokeRect(x - 10, y - 14, 20, 16);
+
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x - 6, y - 30, 12, 16);
+
+      const capLift = lift * 10;
+      ctx.fillStyle = lift > 0.05 ? '#ef4444' : (isActive ? '#34d399' : '#64748b');
+      ctx.fillRect(x - 11, y - 34 - capLift, 22, 4);
+
+      ctx.fillStyle = isActive ? '#f8fafc' : '#64748b';
+      ctx.font = 'bold 9.5px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y - 40 - capLift);
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      stepSimulation(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    renderPhaseTable();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
